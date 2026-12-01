@@ -36,7 +36,11 @@ traefik:
       # for example "10.0.0.0/8,203.0.113.0/24". Empty, the default, trusts none: the ingress
       # behaves as it always has and the connecting address is the client.
       # Set, forwarding headers from those proxies are believed and the real client address is
-      # written to X-Real-Ip for every service.
+      # written to X-Real-Ip for every service. The list goes into Traefik's static YAML, where
+      # an entry that starts with a colon stops Traefik from starting: write IPv6 in full
+      # (0:0:0:0:0:0:0:1/128, not ::1/128). The daemon's ingress plugin does that for you.
+      # The realip middleware the entrypoint refers to is defined in the daemon's dynamic config,
+      # not here: a file in this template's config directory is hidden by the mount.
     real-ip-middlewares:
       type: string
       value: <- $trusted-ips not-eq?("") then("realip@file") or("")
@@ -205,17 +209,6 @@ traefik:
         testData:
           trustedIPs:
             - 10.0.0.0/8
-    realip-middleware:
-      container: traefik
-      path: /etc/traefik/dynamic/realip.yml
-      mode: 0644
-      contents: |
-        http:
-          middlewares:
-            realip:
-              plugin:
-                realip:
-                  trustedIPs: [{{ v "trusted-ips" }}]
     traefik-config:
       container: traefik
       path: /etc/traefik/traefik.yml
@@ -252,6 +245,7 @@ traefik:
           fields:
             names:
               RequestPath: drop
+              ClientHost: drop
             headers:
               defaultMode: drop
               names:
@@ -318,7 +312,11 @@ traefik-waf:
       # for example "10.0.0.0/8,203.0.113.0/24". Empty, the default, trusts none: the ingress
       # behaves as it always has and the connecting address is the client.
       # Set, forwarding headers from those proxies are believed and the real client address is
-      # written to X-Real-Ip for every service.
+      # written to X-Real-Ip for every service. The list goes into Traefik's static YAML, where
+      # an entry that starts with a colon stops Traefik from starting: write IPv6 in full
+      # (0:0:0:0:0:0:0:1/128, not ::1/128). The daemon's ingress plugin does that for you.
+      # The realip middleware the entrypoint refers to is defined in the daemon's dynamic config,
+      # not here: a file in this template's config directory is hidden by the mount.
     real-ip-middlewares:
       type: string
       value: <- $trusted-ips not-eq?("") then("realip@file") or("")
@@ -491,17 +489,6 @@ traefik-waf:
         testData:
           trustedIPs:
             - 10.0.0.0/8
-    realip-middleware:
-      container: traefik
-      path: /etc/traefik/dynamic/realip.yml
-      mode: 0644
-      contents: |
-        http:
-          middlewares:
-            realip:
-              plugin:
-                realip:
-                  trustedIPs: [{{ v "trusted-ips" }}]
     traefik-config:
       container: traefik
       path: /etc/traefik/traefik.yml
@@ -542,6 +529,7 @@ traefik-waf:
           fields:
             names:
               RequestPath: drop
+              ClientHost: drop
             headers:
               defaultMode: drop
               names:
