@@ -54,14 +54,27 @@ run_case() { # runnable trusted-ips [on]
   docker run -d --name rip-tr --network host \
     -v "$dir/dyn:/dyn:Z" -v "$dir/traefik.yml:/etc/traefik/traefik.yml:Z" \
     -v "$dir/plugins:/plugins-local:Z" "$IMAGE" >/dev/null
-  sleep 4
-  if docker logs rip-tr 2>&1 | grep -q -E 'level=(error|fatal)|"level":"(error|fatal)"'; then
-    echo "  FAIL traefik logged errors:"; docker logs rip-tr 2>&1 | grep -E 'error|fatal' | head -5; fail=1
+  # wait for the entrypoint instead of sleeping, then fail on anything Traefik logs as an error
+  for _ in $(seq 40); do
+    [ "$(curl -sk -o /dev/null -w '%{http_code}' https://127.0.0.1:18443/ 2>/dev/null)" = 200 ] && break
+    sleep 0.5
+  done
+  if docker logs rip-tr 2>&1 | sed 's/\x1b\[[0-9;]*m//g' | grep -q -E ' (ERR|FTL) |level=(error|fatal)|"level":"(error|fatal)"'; then
+    echo "  FAIL traefik logged errors:"; docker logs rip-tr 2>&1 | sed 's/\x1b\[[0-9;]*m//g' | grep -E ' (ERR|FTL) ' | head -5; fail=1
   fi
 }
 
 get() { curl -sk "$@" https://127.0.0.1:18443/; }
 getp() { local path=$1; shift; curl -sk "$@" "https://127.0.0.1:18443$path"; }
+# The access log line is written after the response completes, so wait for the one that carries
+# a unique client address instead of reading the log right away.
+log_line_for() { # needle
+  for _ in $(seq 40); do
+    if docker logs rip-tr 2>&1 | grep -q -F "$1"; then docker logs rip-tr 2>&1 | grep -F "$1" | tail -1; return 0; fi
+    sleep 0.25
+  done
+  return 1
+}
 header() { grep -i "^$1:" | head -1 | sed -E 's/^[^:]*: *//' | tr -d '\r'; }
 
 docker rm -f rip-wh >/dev/null 2>&1 || true
@@ -93,10 +106,11 @@ out=$(get -H 'X-Forwarded-For: 2001:db8::7' -H 'X-Real-Ip: 8.8.8.8')
 check "an IPv6 client is resolved" "2001:db8::7" "$(echo "$out" | header X-Real-Ip)"
 out=$(get -H 'X-Real-Ip: 8.8.8.8')
 check "a client-supplied X-Real-Ip never reaches the backend" "" "$(echo "$out" | header X-Real-Ip)"
-get -o /dev/null -H 'X-Forwarded-For: 198.51.100.7' -H 'X-Real-Ip: 8.8.8.8'
-logline=$(docker logs rip-tr 2>&1 | grep RequestMethod | tail -1)
-check "the access log records the real client" "198.51.100.7" "$(echo "$logline" | python3 -c 'import sys,json; print(json.loads(sys.stdin.read()).get("request_X-Real-Ip",""))')"
-check "the access log has no ClientHost, which a visitor controls" "" "$(echo "$logline" | python3 -c 'import sys,json; print(json.loads(sys.stdin.read()).get("ClientHost",""))')"
-getp "/reset?token=SECRET123" -o /dev/null -H 'X-Forwarded-For: 198.51.100.7'
+get -o /dev/null -H 'X-Forwarded-For: 198.51.100.77' -H 'X-Real-Ip: 8.8.8.8'
+logline=$(log_line_for '"request_X-Real-Ip":"198.51.100.77"' || true)
+check "the access log records the real client" "198.51.100.77" "$(echo "$logline" | python3 -c 'import sys,json; t=sys.stdin.read(); print(json.loads(t).get("request_X-Real-Ip","") if t.strip() else "no log line")')"
+check "the access log has no ClientHost, which a visitor controls" "" "$(echo "$logline" | python3 -c 'import sys,json; t=sys.stdin.read(); print(json.loads(t).get("ClientHost","") if t.strip() else "no log line")')"
+getp "/reset?token=SECRET123" -o /dev/null -H 'X-Forwarded-For: 198.51.100.88'
+log_line_for '"request_X-Real-Ip":"198.51.100.88"' >/dev/null || { echo "  FAIL the request was never logged"; fail=1; }
 check "the access log never holds the query string" "0" "$(docker logs rip-tr 2>&1 | grep -c SECRET123)"
 exit $fail

@@ -4,6 +4,8 @@
 #  - the plugin source is embedded from plugin/realip with `<<<`, which the manifest parser expands
 #    only for files the MANIFEST lists on a RESOURCES line; without that line the placeholder would
 #    be written into the container as text;
+#  - the embedded plugin files contain no `{{`: the daemon renders every file's contents as a Go
+#    template, so one would be read as an action and fail or change the plugin;
 #  - no file of the template is written under /etc/traefik/dynamic: the daemon mounts its ingress
 #    config directory there, and the mount hides anything copied into it;
 #  - the two runnables configure the entrypoint, the access log and the local plugin identically,
@@ -27,6 +29,8 @@ for runnable in ("traefik", "traefik-waf"):
         want = "<<< plugin/realip/" + name
         if files[key]["contents"] != want:
             errors.append(f"{runnable}: {key} contents should be `{want}`")
+        if "{{" in open("plugin/realip/" + name).read():
+            errors.append(f"plugin/realip/{name} contains `{{{{`, which the daemon would render as a template action")
         if "plugin/realip/" + name not in resources:
             errors.append(f"MANIFEST has no RESOURCES entry for plugin/realip/{name}")
     for key, f in files.items():

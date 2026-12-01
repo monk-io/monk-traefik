@@ -48,6 +48,10 @@ func TestResolve(t *testing.T) {
 		{"ipv6 client behind a trusted proxy", cloudflare, "[2400:cb00::1]:443",
 			map[string][]string{"X-Forwarded-For": {"2001:db8::5"}}, "2001:db8::5"},
 		{"a trusted peer that sent no chain leaves the header unset", cloudflare, "173.245.48.5:443", nil, ""},
+		{"a trailing comma is skipped", cloudflare, "173.245.48.5:443",
+			map[string][]string{"X-Forwarded-For": {"198.51.100.7, "}}, "198.51.100.7"},
+		{"blank entries between hops are skipped", cloudflare, "173.245.48.5:443",
+			map[string][]string{"X-Forwarded-For": {"198.51.100.7,, 173.245.48.9"}}, "198.51.100.7"},
 		{"garbage in the chain leaves the header unset, never the forged value", cloudflare, "173.245.48.5:443",
 			map[string][]string{"X-Forwarded-For": {"not-an-ip"}, "X-Real-Ip": {"8.8.8.8"}}, ""},
 	}

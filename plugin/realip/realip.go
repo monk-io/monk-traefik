@@ -89,6 +89,9 @@ func (r *realIP) client(remoteAddr string, forwarded []string) net.IP {
 	}
 	chain = append(chain, remoteAddr)
 	for i := len(chain) - 1; i >= 0; i-- {
+		if strings.TrimSpace(chain[i]) == "" {
+			continue
+		}
 		ip := parseAddr(chain[i])
 		if ip == nil {
 			// An entry that is not an address ends the trusted part of the chain.

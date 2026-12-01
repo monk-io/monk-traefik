@@ -26,7 +26,8 @@ With `trusted-ips` set:
   that header is always discarded.
 
 With `access-log` set, each line carries the request method, host, status and timings, and the
-resolved address as `request_X-Real-Ip`. The request path (which includes the query string), every
+address in `request_X-Real-Ip`: the resolved client when `trusted-ips` is set, otherwise the
+connecting peer, which behind a CDN is the CDN. The request path (which includes the query string), every
 other request header and `ClientHost` (the leftmost `X-Forwarded-For` entry, which a visitor
 controls) are left out.
 
