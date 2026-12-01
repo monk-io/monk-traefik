@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Checks on manifest.yaml that need neither docker nor network access. Needs python3 with PyYAML.
 #
-#  - the plugin source shipped in each runnable is identical to plugin/realip (there is one copy
-#    in the manifest per runnable, so they can drift);
+#  - the plugin source is embedded from plugin/realip with `<<<`, which the manifest parser expands
+#    only for files the MANIFEST lists on a RESOURCES line; without that line the placeholder would
+#    be written into the container as text;
 #  - no file of the template is written under /etc/traefik/dynamic: the daemon mounts its ingress
 #    config directory there, and the mount hides anything copied into it;
 #  - the two runnables configure the entrypoint, the access log and the local plugin identically,
@@ -14,13 +15,20 @@ import sys, yaml
 
 m = yaml.safe_load(open("manifest.yaml"))
 errors = []
+resources = set()
+for line in open("MANIFEST"):
+    parts = line.split()
+    if parts and parts[0] == "RESOURCES":
+        resources.update(parts[1:])
 
 for runnable in ("traefik", "traefik-waf"):
     files = m[runnable]["files"]
     for key, name in (("realip-plugin", "realip.go"), ("realip-plugin-mod", "go.mod"), ("realip-plugin-manifest", ".traefik.yml")):
-        shipped = files[key]["contents"].rstrip("\n")
-        if shipped != open("plugin/realip/" + name).read().rstrip("\n"):
-            errors.append(f"{runnable}: {key} differs from plugin/realip/{name}; copy it over")
+        want = "<<< plugin/realip/" + name
+        if files[key]["contents"] != want:
+            errors.append(f"{runnable}: {key} contents should be `{want}`")
+        if "plugin/realip/" + name not in resources:
+            errors.append(f"MANIFEST has no RESOURCES entry for plugin/realip/{name}")
     for key, f in files.items():
         if f["path"].startswith("/etc/traefik/dynamic/"):
             errors.append(f"{runnable}: file {key} is written under /etc/traefik/dynamic, which is a mount the file would not survive")

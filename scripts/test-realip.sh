@@ -33,7 +33,10 @@ open(out + "/traefik.yml", "w").write(static)
 pdir = out + "/plugins/src/github.com/monk-io/monk-traefik/realip"
 os.makedirs(pdir, exist_ok=True)
 for key, name in (("realip-plugin", "realip.go"), ("realip-plugin-mod", "go.mod"), ("realip-plugin-manifest", ".traefik.yml")):
-    open(pdir + "/" + name, "w").write(files[key]["contents"])
+    contents = files[key]["contents"]
+    if contents.startswith("<<< "):  # what the manifest parser does for a RESOURCES file
+        contents = open(contents[4:].strip()).read()
+    open(pdir + "/" + name, "w").write(contents)
 dynamic = {"http": {
     "routers": {"r": {"rule": "PathPrefix(`/`)", "service": "s", "entryPoints": ["websecure"]}},
     "services": {"s": {"loadBalancer": {"servers": [{"url": "http://127.0.0.1:18081"}]}}},

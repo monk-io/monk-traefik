@@ -56,16 +56,18 @@ addresses and falling back to the socket address for anything else.
 
   The daemon writes it on its next ingress sync, within 30 seconds, so a cluster that sets
   `trusted-ips` for the first time can fail HTTPS requests for up to that long.
-- The middleware is a local Traefik plugin (`plugin/realip`), copied into the container by the
-  template, so nothing is downloaded at start-up. The plugin registration and its files are present
-  on every ingress, set or not. If Traefik can't load a local plugin it disables all plugins, the
-  WAF's included, so keep the copy in `manifest.yaml` identical to `plugin/realip`.
+- The middleware is a local Traefik plugin (`plugin/realip`). The template embeds its source with
+  `<<<`, which the manifest parser expands when the template is loaded, so nothing is downloaded at
+  start-up and the template carries its own copy. Each file must be on the MANIFEST's `RESOURCES`
+  line; a file that isn't is written to the container as the literal `<<< ...` text. The plugin
+  registration and its files are present on every ingress, set or not. If Traefik can't load a local
+  plugin it disables all plugins, the WAF's included.
 
 ## Tests
 
 - `go test ./...` in `plugin/realip` covers the plugin.
-- `scripts/check-manifest.sh` (no docker): the copies of the plugin in the manifest match
-  `plugin/realip`, no file is written under the mounted config directory, and the two runnables
-  configure the entrypoint, access log and local plugin the same way.
+- `scripts/check-manifest.sh` (no docker): the plugin files are embedded from `plugin/realip` and
+  listed in `RESOURCES`, no file is written under the mounted config directory, and the two
+  runnables configure the entrypoint, access log and local plugin the same way.
 - `scripts/test-realip.sh` runs the template's configuration in a real Traefik (set `TRAEFIK_IMAGE`
   to try another version). The `traefik-waf` variant needs its WAF backend and is not run there.
