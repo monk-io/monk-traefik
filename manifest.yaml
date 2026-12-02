@@ -159,12 +159,15 @@ traefik-waf:
   permissions:
     secrets:
       - cluster:tls-key
+    monk:
+      read:
+        - /system/waf
   variables:
     waf-hostname:
       type: string
       value: <- service-hostname("system/waf", "waf")
     waf-port:
-      type: string
+      type: int
       value: <- service-port("system/waf", "waf")
     configs-dir:
       value: <- `${volume-path}/ingress`
@@ -319,30 +322,50 @@ traefik-waf:
 
 waf:
   defines: runnable
+  permissions:
+    monk:
+      read:
+        - /system/dummy
   variables:
     dummy-hostname:
       type: string
       value: <- service-hostname("system/dummy", "dummy")
     dummy-port:
-      type: string
+      type: int
       value: <- service-port("system/dummy", "dummy")
+    paranoia:
+      type: string
+      value: "1"
+      env: PARANOIA
+    anomaly-inbound:
+      type: string
+      value: "10"
+      env: ANOMALY_INBOUND
+    anomaly-outbound:
+      type: string
+      value: "5"
+      env: ANOMALY_OUTBOUND
+    backend:
+      type: string
+      value: <- `http://${dummy-hostname}:${dummy-port}`
+      env: BACKEND
+    # New in CRS 4
+    reporting-level:
+      type: string
+      value: "2"
+      env: REPORTING_LEVEL
+    # ModSecurity ENV variables
+    modsec-audit-log-format:
+      type: string
+      value: JSON
+      env: MODSEC_AUDIT_LOG_FORMAT
+    modsec-rule-engine:
+      type: string
+      value: "On"
+      env: MODSEC_RULE_ENGINE
   containers:
     waf:
       image: owasp/modsecurity-crs:4.16.0-apache-alpine-202506301206
-      environment:
-        - PARANOIA=1
-        - ANOMALY_INBOUND=10
-        - ANOMALY_OUTBOUND=5
-        - <- `BACKEND=http://${dummy-hostname}:${dummy-port}`
-        # New in CRS 4
-        - REPORTING_LEVEL=2
-
-        #######################################################
-        # ModSecurity ENV Variables
-        #######################################################
-
-        - MODSEC_AUDIT_LOG_FORMAT=JSON
-        - MODSEC_RULE_ENGINE=On
   connections:
     dummy-conn:
       runnable: system/dummy
