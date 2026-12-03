@@ -1,3 +1,2 @@
 REPO monk-traefik
 LOAD manifest.yaml
-RESOURCES plugin/realip/realip.go plugin/realip/go.mod plugin/realip/.traefik.yml
