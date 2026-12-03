@@ -60,7 +60,9 @@ addresses and falling back to the socket address for anything else.
 - The middleware is a local Traefik plugin (`plugin/realip`). The template embeds its source with
   `<<<`, which the manifest parser expands when the template is loaded, so nothing is downloaded at
   start-up and the template carries its own copy. Each file must be on the MANIFEST's `RESOURCES`
-  line; a file that isn't is written to the container as the literal `<<< ...` text. The plugin
+  line; a file that isn't is written to the container as the literal `<<< ...` text. Traefik needs the
+  plugin manifest named `.traefik.yml`, but the library is published without hidden files, so the repo
+  keeps it as `plugin/realip/traefik-plugin.yml` and the template writes it out as `.traefik.yml`. The plugin
   registration and its files are present on every ingress, set or not. If Traefik can't load a local
   plugin it disables all plugins, the WAF's included.
 

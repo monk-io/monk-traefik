@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Checks on manifest.yaml that need neither docker nor network access. Needs python3 with PyYAML.
 #
+#  - (the plugin manifest is traefik-plugin.yml in the repo, written as .traefik.yml: hidden files are dropped when the library is published)
 #  - the plugin source is embedded from plugin/realip with `<<<`, which the manifest parser expands
 #    only for files the MANIFEST lists on a RESOURCES line; without that line the placeholder would
 #    be written into the container as text;
@@ -25,7 +26,7 @@ for line in open("MANIFEST"):
 
 for runnable in ("traefik", "traefik-waf"):
     files = m[runnable]["files"]
-    for key, name in (("realip-plugin", "realip.go"), ("realip-plugin-mod", "go.mod"), ("realip-plugin-manifest", ".traefik.yml")):
+    for key, name in (("realip-plugin", "realip.go"), ("realip-plugin-mod", "go.mod"), ("realip-plugin-manifest", "traefik-plugin.yml")):
         want = "<<< plugin/realip/" + name
         if files[key]["contents"] != want:
             errors.append(f"{runnable}: {key} contents should be `{want}`")
