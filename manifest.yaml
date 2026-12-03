@@ -86,7 +86,7 @@ traefik:
       container: traefik
       path: /plugins-local/src/github.com/monk-io/monk-traefik/realip/.traefik.yml
       mode: 0644
-      contents: <<< plugin/realip/.traefik.yml
+      contents: <<< plugin/realip/traefik-plugin.yml
     traefik-config:
       container: traefik
       path: /etc/traefik/traefik.yml
@@ -246,7 +246,7 @@ traefik-waf:
       container: traefik
       path: /plugins-local/src/github.com/monk-io/monk-traefik/realip/.traefik.yml
       mode: 0644
-      contents: <<< plugin/realip/.traefik.yml
+      contents: <<< plugin/realip/traefik-plugin.yml
     traefik-config:
       container: traefik
       path: /etc/traefik/traefik.yml
