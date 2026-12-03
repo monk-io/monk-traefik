@@ -29,6 +29,28 @@ traefik:
       type: string
       value: ""
       # deprecated: see tls-cert.
+    trusted-ips:
+      type: string
+      value: ""
+      # Comma-separated CIDRs of the proxies in front of this ingress (a CDN or load balancer),
+      # for example "10.0.0.0/8,203.0.113.0/24". Empty, the default, trusts none: the ingress
+      # behaves as it always has and the connecting address is the client.
+      # Set, forwarding headers from those proxies are believed and the real client address is
+      # written to X-Real-Ip for every service. The list goes into Traefik's static YAML, where
+      # an entry that starts with a colon stops Traefik from starting: write IPv6 in full
+      # (0:0:0:0:0:0:0:1/128, not ::1/128). The daemon's ingress plugin does that for you.
+      # The realip middleware the entrypoint refers to is defined in the daemon's dynamic config,
+      # not here: a file in this template's config directory is hidden by the mount.
+    real-ip-middlewares:
+      type: string
+      value: <- $trusted-ips not-eq?("") then("realip@file") or("")
+    access-log:
+      type: string
+      value: ""
+      # Any non-empty value turns on a JSON access log on the ingress's output. Empty, the
+      # default, the accessLog section is left out of the static config altogether, as before.
+      # The request path (which carries the query string) and all request headers except
+      # X-Real-Ip are left out of it.
   files:
     tls-cert:
       container: traefik
@@ -50,6 +72,21 @@ traefik:
       container: traefik
       path: /certs/node-tls.key
       contents: <- ssl-private-key default("")
+    realip-plugin:
+      container: traefik
+      path: /plugins-local/src/github.com/monk-io/monk-traefik/realip/realip.go
+      mode: 0644
+      contents: <<< plugin/realip/realip.go
+    realip-plugin-mod:
+      container: traefik
+      path: /plugins-local/src/github.com/monk-io/monk-traefik/realip/go.mod
+      mode: 0644
+      contents: <<< plugin/realip/go.mod
+    realip-plugin-manifest:
+      container: traefik
+      path: /plugins-local/src/github.com/monk-io/monk-traefik/realip/.traefik.yml
+      mode: 0644
+      contents: <<< plugin/realip/.traefik.yml
     traefik-config:
       container: traefik
       path: /etc/traefik/traefik.yml
@@ -67,12 +104,32 @@ traefik:
           websecure:
             address: ":443"
             asDefault: true
+            forwardedHeaders:
+              trustedIPs: [{{ v "trusted-ips" }}]
             http:
               tls: {}
+              middlewares: [{{ v "real-ip-middlewares" }}]
         providers:
           file:
             directory: /etc/traefik/dynamic
             watch: true
+        experimental:
+          localPlugins:
+            realip:
+              moduleName: github.com/monk-io/monk-traefik/realip
+        {{- if v "access-log" }}
+        accessLog:
+          format: json
+          filePath: /dev/stdout
+          fields:
+            names:
+              RequestPath: drop
+              ClientHost: drop
+            headers:
+              defaultMode: drop
+              names:
+                X-Real-Ip: keep
+        {{- end }}
         log:
           level: INFO
   containers:
@@ -128,6 +185,28 @@ traefik-waf:
       type: string
       value: ""
       # deprecated: see tls-cert.
+    trusted-ips:
+      type: string
+      value: ""
+      # Comma-separated CIDRs of the proxies in front of this ingress (a CDN or load balancer),
+      # for example "10.0.0.0/8,203.0.113.0/24". Empty, the default, trusts none: the ingress
+      # behaves as it always has and the connecting address is the client.
+      # Set, forwarding headers from those proxies are believed and the real client address is
+      # written to X-Real-Ip for every service. The list goes into Traefik's static YAML, where
+      # an entry that starts with a colon stops Traefik from starting: write IPv6 in full
+      # (0:0:0:0:0:0:0:1/128, not ::1/128). The daemon's ingress plugin does that for you.
+      # The realip middleware the entrypoint refers to is defined in the daemon's dynamic config,
+      # not here: a file in this template's config directory is hidden by the mount.
+    real-ip-middlewares:
+      type: string
+      value: <- $trusted-ips not-eq?("") then("realip@file") or("")
+    access-log:
+      type: string
+      value: ""
+      # Any non-empty value turns on a JSON access log on the ingress's output. Empty, the
+      # default, the accessLog section is left out of the static config altogether, as before.
+      # The request path (which carries the query string) and all request headers except
+      # X-Real-Ip are left out of it.
   connections:
     waf-conn:
       runnable: system/waf
@@ -153,6 +232,21 @@ traefik-waf:
       container: traefik
       path: /certs/node-tls.key
       contents: <- ssl-private-key default("")
+    realip-plugin:
+      container: traefik
+      path: /plugins-local/src/github.com/monk-io/monk-traefik/realip/realip.go
+      mode: 0644
+      contents: <<< plugin/realip/realip.go
+    realip-plugin-mod:
+      container: traefik
+      path: /plugins-local/src/github.com/monk-io/monk-traefik/realip/go.mod
+      mode: 0644
+      contents: <<< plugin/realip/go.mod
+    realip-plugin-manifest:
+      container: traefik
+      path: /plugins-local/src/github.com/monk-io/monk-traefik/realip/.traefik.yml
+      mode: 0644
+      contents: <<< plugin/realip/.traefik.yml
     traefik-config:
       container: traefik
       path: /etc/traefik/traefik.yml
@@ -170,8 +264,11 @@ traefik-waf:
           websecure:
             address: ":443"
             asDefault: true
+            forwardedHeaders:
+              trustedIPs: [{{ v "trusted-ips" }}]
             http:
               tls: {}
+              middlewares: [{{ v "real-ip-middlewares" }}]
         providers:
           file:
             directory: /etc/traefik/dynamic
@@ -181,6 +278,22 @@ traefik-waf:
             traefik-modsecurity-plugin:
               moduleName: github.com/madebymode/traefik-modsecurity-plugin
               version: v1.6.0
+          localPlugins:
+            realip:
+              moduleName: github.com/monk-io/monk-traefik/realip
+        {{- if v "access-log" }}
+        accessLog:
+          format: json
+          filePath: /dev/stdout
+          fields:
+            names:
+              RequestPath: drop
+              ClientHost: drop
+            headers:
+              defaultMode: drop
+              names:
+                X-Real-Ip: keep
+        {{- end }}
         log:
           level: INFO
   containers:

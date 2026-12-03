@@ -1,0 +1,7 @@
+displayName: Real client IP
+type: middleware
+import: github.com/monk-io/monk-traefik/realip
+summary: Resolves the client address from the connecting peer and the X-Forwarded-For chain, trusting only configured proxies.
+testData:
+  trustedIPs:
+    - 10.0.0.0/8
