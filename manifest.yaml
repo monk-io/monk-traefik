@@ -48,11 +48,9 @@ traefik:
       type: string
       value: ""
       # Any non-empty value turns on a JSON access log on the ingress's output. Empty, the
-      # default, nothing is logged, as before. The request path (which carries the query
-      # string) and all request headers except X-Real-Ip are left out of it.
-    access-log-file:
-      type: string
-      value: <- $access-log not-eq?("") then("/dev/stdout") or("/dev/null")
+      # default, the accessLog section is left out of the static config altogether, as before.
+      # The request path (which carries the query string) and all request headers except
+      # X-Real-Ip are left out of it.
   files:
     tls-cert:
       container: traefik
@@ -119,9 +117,10 @@ traefik:
           localPlugins:
             realip:
               moduleName: github.com/monk-io/monk-traefik/realip
+        {{- if v "access-log" }}
         accessLog:
           format: json
-          filePath: {{ v "access-log-file" }}
+          filePath: /dev/stdout
           fields:
             names:
               RequestPath: drop
@@ -130,6 +129,7 @@ traefik:
               defaultMode: drop
               names:
                 X-Real-Ip: keep
+        {{- end }}
         log:
           level: INFO
   containers:
@@ -204,11 +204,9 @@ traefik-waf:
       type: string
       value: ""
       # Any non-empty value turns on a JSON access log on the ingress's output. Empty, the
-      # default, nothing is logged, as before. The request path (which carries the query
-      # string) and all request headers except X-Real-Ip are left out of it.
-    access-log-file:
-      type: string
-      value: <- $access-log not-eq?("") then("/dev/stdout") or("/dev/null")
+      # default, the accessLog section is left out of the static config altogether, as before.
+      # The request path (which carries the query string) and all request headers except
+      # X-Real-Ip are left out of it.
   connections:
     waf-conn:
       runnable: system/waf
@@ -283,9 +281,10 @@ traefik-waf:
           localPlugins:
             realip:
               moduleName: github.com/monk-io/monk-traefik/realip
+        {{- if v "access-log" }}
         accessLog:
           format: json
-          filePath: {{ v "access-log-file" }}
+          filePath: /dev/stdout
           fields:
             names:
               RequestPath: drop
@@ -294,6 +293,7 @@ traefik-waf:
               defaultMode: drop
               names:
                 X-Real-Ip: keep
+        {{- end }}
         log:
           level: INFO
   containers:

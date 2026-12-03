@@ -23,10 +23,10 @@ import sys, os, yaml
 runnable, trusted, accesslog, out = sys.argv[1:5]
 files = yaml.safe_load(open("manifest.yaml"))[runnable]["files"]
 middlewares = "realip@file" if trusted else ""
-logfile = "/dev/stdout" if accesslog == "on" else "/dev/null"
-sub = lambda s: (s.replace('{{ v "trusted-ips" }}', trusted).replace('{{ v "real-ip-middlewares" }}', middlewares)
-                  .replace('{{ v "access-log-file" }}', logfile))
-static = sub(files["traefik-config"]["contents"])
+import re
+cond = re.compile(r'\n[ ]*\{\{- if v "access-log" \}\}(.*?)\n[ ]*\{\{- end \}\}', re.S)  # as text/template trims it
+sub = lambda s: (s.replace('{{ v "trusted-ips" }}', trusted).replace('{{ v "real-ip-middlewares" }}', middlewares))
+static = sub(cond.sub(lambda mt: mt.group(1) if accesslog == "on" else "", files["traefik-config"]["contents"]))
 static = static.replace(':443', ':18443').replace('":80"', '":18080"').replace('/etc/traefik/dynamic', '/dyn')
 os.makedirs(out + "/dyn", exist_ok=True)
 open(out + "/traefik.yml", "w").write(static)

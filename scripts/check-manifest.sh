@@ -13,7 +13,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 python3 - <<'PY'
-import sys, yaml
+import re, sys, yaml
 
 m = yaml.safe_load(open("manifest.yaml"))
 errors = []
@@ -38,10 +38,14 @@ for runnable in ("traefik", "traefik-waf"):
             errors.append(f"{runnable}: file {key} is written under /etc/traefik/dynamic, which is a mount the file would not survive")
 
 
-def static(runnable):
+def static(runnable, access_log=True):
     text = m[runnable]["files"]["traefik-config"]["contents"]
     text = text.replace('{{ v "trusted-ips" }}', "10.0.0.0/8").replace('{{ v "real-ip-middlewares" }}', "realip@file")
-    text = text.replace('{{ v "access-log-file" }}', "/dev/stdout")
+    # {{- if v "access-log" }} ... {{- end }}: keep or drop the block the way text/template trims it
+    cond = re.compile(r'\n[ ]*\{\{- if v "access-log" \}\}(.*?)\n[ ]*\{\{- end \}\}', re.S)
+    text = cond.sub(lambda mt: mt.group(1) if access_log else "", text)
+    if "{{" in text:
+        errors.append(f"{runnable}: traefik-config still has a template action this check does not render")
     return yaml.safe_load(text)
 
 
@@ -49,6 +53,9 @@ plain, waf = static("traefik"), static("traefik-waf")
 for section in ("entryPoints", "accessLog"):
     if plain[section] != waf[section]:
         errors.append(f"{section} differs between traefik and traefik-waf")
+for runnable in ("traefik", "traefik-waf"):
+    if "accessLog" in static(runnable, access_log=False):
+        errors.append(f"{runnable}: accessLog is configured while access-log is empty")
 if plain["experimental"]["localPlugins"] != waf["experimental"]["localPlugins"]:
     errors.append("localPlugins differs between traefik and traefik-waf")
 

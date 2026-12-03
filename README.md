@@ -15,7 +15,7 @@ and no access log is written: Traefik behaves as before.
 | Variable | Value | Effect |
 |---|---|---|
 | `trusted-ips` | comma-separated CIDRs of the proxies in front of the ingress, for example `203.0.113.0/24,2001:db8:0:0:0:0:0:0/32` | resolves the real client address (below) |
-| `access-log` | any non-empty value | writes a JSON access log to the ingress's output |
+| `access-log` | any non-empty value | writes a JSON access log to the ingress's output; empty, Traefik is not given an `accessLog` section at all |
 
 With `trusted-ips` set:
 
